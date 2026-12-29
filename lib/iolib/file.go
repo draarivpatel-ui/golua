@@ -195,6 +195,7 @@ func (f *File) Flush() error {
 // ReadLine reads a line from the file.  If withEnd is true, it will include the
 // end of the line in the returned value.
 func (f *File) ReadLine(withEnd bool) (rt.Value, error) {
+	f.flushBeforeRead()
 	s, err := f.reader.ReadString('\n')
 	if err != nil && err != io.EOF {
 		return rt.NilValue, err
@@ -215,6 +216,7 @@ func (f *File) ReadLine(withEnd bool) (rt.Value, error) {
 
 // Read return a lua string made of up to n bytes.
 func (f *File) Read(n int) (rt.Value, error) {
+	f.flushBeforeRead()
 	if n == 0 {
 		// Special case when n = 0: we try to peek 1 byte ahead to decide
 		// whether it's the end of the file or not.
@@ -239,6 +241,7 @@ func (f *File) Read(n int) (rt.Value, error) {
 // ReadAll attempts to read the whole file and return a lua string containing
 // it.
 func (f *File) ReadAll() (rt.Value, error) {
+	f.flushBeforeRead()
 	b, err := ioutil.ReadAll(f.reader)
 	if err != nil {
 		return rt.NilValue, err
@@ -248,6 +251,7 @@ func (f *File) ReadAll() (rt.Value, error) {
 
 // ReadNumber tries to read a number from the file.
 func (f *File) ReadNumber() (rt.Value, error) {
+	f.flushBeforeRead()
 	const maxSize = 64
 	bytes, err := f.reader.Peek(maxSize) // Should be enough for any number
 	if err != nil && (err != io.EOF || len(bytes) == 0) {
@@ -270,8 +274,22 @@ func (f *File) ReadNumber() (rt.Value, error) {
 	}
 }
 
+// flushBeforeRead puts what was written where it belongs before a read moves
+// the position in the file.  An error shows again when the file is flushed or
+// closed.
+func (f *File) flushBeforeRead() {
+	_ = f.writer.Flush()
+}
+
 // WriteString writes a string to the file.
 func (f *File) WriteString(s string) error {
+	if ahead := f.reader.Buffered(); ahead > 0 && f.file != nil {
+		// The file is ahead of what was read: go back, as the write belongs
+		// there.  What cannot seek (a terminal, say) has no such place.
+		if _, err := f.file.Seek(int64(-ahead), io.SeekCurrent); err == nil {
+			f.reader.Reset(f.file)
+		}
+	}
 	_, err := f.writer.Write([]byte(s))
 	return err
 }

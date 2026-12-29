@@ -304,3 +304,40 @@ do
 
     f:close()
 end
+
+-- A file opened for reading and writing: what is written after a read goes
+-- where the read stopped, not after what was read ahead.
+do
+    local function try(name, f)
+        local file = io.tmpfile()
+        file:write("abcdefgh")
+        file:seek("set")
+        f(file)
+        file:seek("set")
+        print(name, file:read("a"))
+        file:close()
+    end
+
+    try("seek 0", function(f) f:read(2) f:seek("cur", 0) f:write("XY") end)
+    --> =seek 0	abXYefgh
+
+    try("seek 1", function(f) f:read(2) f:seek("cur", 1) f:write("XY") end)
+    --> =seek 1	abcXYfgh
+
+    try("no seek", function(f) f:read(2) f:write("XY") end)
+    --> =no seek	abXYefgh
+
+    try("read on", function(f) f:read(2) f:write("XY") f:seek("cur") print(f:read(2), f:seek()) end)
+    --> =ef	6
+    --> =read on	abXYefgh
+
+    try("write, read", function(f) f:read(2) f:write("XY") print(f:read(2)) end)
+    --> =ef
+    --> =write, read	abXYefgh
+
+    try("write, read, write", function(f) f:write("XY") f:read(2) f:write("ZW") end)
+    --> =write, read, write	XYcdZWgh
+
+    try("after all", function(f) f:read("a") f:write("XY") end)
+    --> =after all	abcdefghXY
+end
