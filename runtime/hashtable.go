@@ -741,15 +741,16 @@ func (a *array) getLen() uintptr {
 	return a.len
 }
 
+// next returns the index and the value of the first item after index i, or 0
+// if there is none.  ok is false if the array has no room for index i.
 func (a *array) next(i int64) (next int64, v Value, ok bool) {
-	ok = a != nil && 0 <= i && i <= int64(a.len)
+	// i can be greater than a.len: a loop that removes the last item makes
+	// a.len smaller, then asks for the item after it.
+	ok = a != nil && 0 <= i && i <= int64(len(a.values))
 	if !ok {
 		return
 	}
-	for {
-		if i == int64(a.len) {
-			return
-		}
+	for i < int64(a.len) {
 		v = a.values[i]
 		i++
 		if !v.IsNil() {
@@ -757,6 +758,7 @@ func (a *array) next(i int64) (next int64, v Value, ok bool) {
 			return
 		}
 	}
+	return
 }
 
 func (a *array) grow(sz uintptr) *array {
