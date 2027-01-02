@@ -140,3 +140,16 @@ do
     print(#p, p[3], #log, log[6])
     --> =6	33	6	6
 end
+
+-- A float with the value of an integer is the same key as the integer, so
+-- assigning to it doesn't call __newindex if the integer key has a value.
+do
+    local calls = 0
+    local t = setmetatable({[14] = "old"}, {__newindex = function() calls = calls + 1 end})
+    t[14.0] = "new"
+    print(t[14], calls)
+    --> =new	0
+    t[15.0] = "new"
+    print(t[15], calls)
+    --> =nil	1
+end

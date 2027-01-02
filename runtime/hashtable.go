@@ -153,14 +153,14 @@ func (t *mixedTable) insert(k, v Value) {
 // Set k => v only if there is already v1 such that k => v1.  Returns true if
 // that is the case.
 func (t *mixedTable) reset(k, v Value) (wasSet bool) {
-	i, ok := ToIntNoString(k)
-	if ok {
-		ok, wasSet = t.array.resetValue(i, v)
+	i, isInt := ToIntNoString(k)
+	if isInt {
+		ok, wasSet := t.array.resetValue(i, v)
 		if ok {
-			return
+			return wasSet
 		}
-	}
-	if ok {
+		// k can be a float with the value of an integer, which is the same
+		// key as the integer.
 		k = IntValue(i)
 	}
 	return t.hashTable.reset(k, v)
