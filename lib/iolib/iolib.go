@@ -435,6 +435,7 @@ func popen(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		writer: &nobufWriter{inDummy},
 		reader: &nobufReader{outDummy},
 		name: cmdStr,
+		dest: inDummy,
 	}
 
 	var stdout io.ReadCloser
@@ -445,6 +446,7 @@ func popen(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			f.reader = bufio.NewReader(stdout)
 		case "w":
 			stdin, err = cmd.StdinPipe()
+			f.dest = stdin
 			f.writer = bufio.NewWriterSize(stdin, 65536)
 		default:
 			err = errors.New("invalid mode")

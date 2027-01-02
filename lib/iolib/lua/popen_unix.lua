@@ -149,3 +149,40 @@ do
     print(io.popen("echo hi", nil):read("l"))
     --> =hi
 end
+
+-- What is written to a command after setvbuf gets there, in all modes.
+do
+    for _, mode in ipairs{"no", "line", "full"} do
+        local f = io.popen("cat > files/popenwrite.txt", "w")
+        f:write("a\n")
+        print(f:setvbuf(mode))
+        f:write("b", mode, "\n")
+        print(f:close())
+        print(io.open("files/popenwrite.txt"):read("a"))
+    end
+    --> =true
+    --> =true	exit	0
+    --> =a
+    --> =bno
+    --> =
+    --> =true
+    --> =true	exit	0
+    --> =a
+    --> =bline
+    --> =
+    --> =true
+    --> =true	exit	0
+    --> =a
+    --> =bfull
+    --> =
+end
+
+-- It can be called on a file that reads from a command too.
+do
+    local f = io.popen("echo hi")
+    print(f:setvbuf("full"))
+    --> =true
+    print(f:read("a"), f:close())
+    --> =hi
+    --> =	true	exit	0
+end

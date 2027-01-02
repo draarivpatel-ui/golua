@@ -38,6 +38,7 @@ type File struct {
 	status fileStatus
 	reader bufReader
 	writer bufWriter
+	dest   io.Writer // What writer writes to: file, or a pipe to a command
 }
 
 var _ rt.UserDataResourceReleaser = (*File)(nil)
@@ -52,7 +53,7 @@ const (
 
 // NewFile returns a new *File from an *os.File.
 func NewFile(file *os.File, options int) *File {
-	f := &File{file: file, name: file.Name()}
+	f := &File{file: file, name: file.Name(), dest: file}
 	// TODO: find out if there is mileage in having unbuffered readers.
 	if true || options&bufferedRead != 0 {
 		f.reader = bufio.NewReader(file)
@@ -315,17 +316,17 @@ func (f *File) SetWriteBuffer(mode string, size int) error {
 	f.Flush()
 	switch mode {
 	case "no":
-		f.writer = &nobufWriter{f.file}
+		f.writer = &nobufWriter{f.dest}
 	case "full":
 		if size == 0 {
 			size = 65536
 		}
-		f.writer = bufio.NewWriterSize(f.file, size)
+		f.writer = bufio.NewWriterSize(f.dest, size)
 	case "line":
 		if size == 0 {
 			size = 65536
 		}
-		f.writer = linebufWriter{bufio.NewWriterSize(f.file, size)}
+		f.writer = linebufWriter{bufio.NewWriterSize(f.dest, size)}
 		// TODO
 	default:
 		return errInvalidBufferMode
