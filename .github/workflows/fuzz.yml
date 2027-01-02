@@ -38,6 +38,7 @@ jobs:
         target:
           - { name: FuzzCompile, pkg: ./runtime }
           - { name: FuzzChunk, pkg: ./runtime }
+          - { name: FuzzTable, pkg: ./runtime }
           - { name: FuzzMatch, pkg: ./lib/stringlib }
           - { name: FuzzFormat, pkg: ./lib/stringlib }
           - { name: FuzzPack, pkg: ./lib/stringlib }
