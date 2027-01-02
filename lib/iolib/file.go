@@ -272,6 +272,13 @@ func (f *File) ReadNumber() (rt.Value, error) {
 
 // WriteString writes a string to the file.
 func (f *File) WriteString(s string) error {
+	if ahead := f.reader.Buffered(); ahead > 0 && f.file != nil {
+		// The file is ahead of what was read: go back, as the write belongs
+		// there.  What cannot seek (a terminal, say) has no such place.
+		if _, err := f.file.Seek(int64(-ahead), io.SeekCurrent); err == nil {
+			f.reader.Reset(f.file)
+		}
+	}
 	_, err := f.writer.Write([]byte(s))
 	return err
 }
