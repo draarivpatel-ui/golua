@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/arnodel/golua/code"
 	rt "github.com/arnodel/golua/runtime"
 )
 
@@ -16,6 +17,10 @@ import (
 // function the compiler emits must pass the bytecode verifier (loading a
 // compiled unit panics if one doesn't), and compiling the same source twice
 // must give the same code.
+//
+// Whether it compiles or not, it must give back the memory it was charged,
+// except for the size of the unit that it returns.  If it gave back more, a
+// script could go over its memory limit by compiling the source many times.
 //
 // The seeds are the Lua files of the repository.  To fuzz:
 //
@@ -37,12 +42,26 @@ func FuzzCompile(f *testing.F) {
 	f.Fuzz(func(t *testing.T, src []byte) {
 		r := rt.New(nil)
 		defer r.Close(nil)
-		unit, _, err := r.CompileLuaChunk("fuzz", src)
+		// Memory is only counted in a context with a limit.  The count doesn't
+		// go below 0, so it starts high enough to show if too much is given
+		// back.
+		r.PushContext(rt.RuntimeContextDef{HardLimits: rt.RuntimeResources{Memory: 1 << 40}})
+		r.RequireMem(1 << 30)
+		compile := func() (*code.Unit, error) {
+			before := r.UsedResources().Memory
+			unit, size, err := r.CompileLuaChunk("fuzz", src)
+			after := r.UsedResources().Memory
+			if rt.QuotasAvailable && after != before+size {
+				t.Fatalf("used %d bytes before, %d after with %d for the unit (error: %v)", before, after, size, err)
+			}
+			return unit, err
+		}
+		unit, err := compile()
 		if err != nil {
 			return
 		}
 		r.LoadLuaUnit(unit, rt.TableValue(r.GlobalEnv()))
-		again, _, err := r.CompileLuaChunk("fuzz", src)
+		again, err := compile()
 		if err != nil {
 			t.Fatalf("compiles once, then fails: %s", err)
 		}
